@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Election Results{% endblock %}
+
+{% block content %}
+<section class="dashboard-header">
+  <div>
+    <p class="eyebrow">Results dashboard</p>
+    <h1>{{ election.title|default:"No election selected" }}</h1>
+    <p class="muted">Ranked results by position.</p>
+  </div>
+  <div class="status-pill">{% if election.is_active %}Live{% elif election.is_closed %}Closed{% else %}Inactive{% endif %}</div>
+</section>
+
+<section class="panel">
+  <form method="get" class="scan-form election-selector auto-submit-select">
+    <label for="election_id">Election</label>
+    <div class="select-shell">
+      <select id="election_id" name="election_id" onchange="this.form.submit()">
+        {% for item in elections %}
+          <option value="{{ item.id }}" {% if election and item.id == election.id %}selected{% endif %}>
+            {{ item.title }}{% if item.is_active %} - Live{% elif item.is_closed %} - Closed{% endif %}
+          </option>
+        {% empty %}
+          <option value="">No elections yet</option>
+        {% endfor %}
+      </select>
+    </div>
+  </form>
+</section>
+
+<section class="stats-grid">
+  <article><span>Total Students</span><strong>{{ stats.students }}</strong></article>
+  <article><span>Voted</span><strong>{{ stats.voted }}</strong></article>
+  <article><span>Remaining</span><strong>{{ stats.remaining }}</strong></article>
+</section>
+
+<section class="results-stack" id="results-body">
+  {% for group in ranked_results %}
+    <article class="panel result-position">
+      <div class="panel-heading">
+        <h2>{{ group.position }}</h2>
+        <span class="muted">Ranked by votes</span>
+      </div>
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th>Rank</th>
+            <th>Candidate</th>
+            <th>Student Number</th>
+            <th>Votes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for candidate in group.candidates %}
+            <tr>
+              <td>#{{ candidate.rank }}</td>
+              <td>{{ candidate.candidate }}</td>
+              <td>{{ candidate.student_id }}</td>
+              <td>{{ candidate.votes }}</td>
+            </tr>
+          {% empty %}
+            <tr><td colspan="4">No candidates yet.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </article>
+  {% empty %}
+    <section class="panel">
+      <p class="muted">No positions or candidates yet.</p>
+    </section>
+  {% endfor %}
+</section>
+
+<script>
+  window.resultsUrl = "{% url 'results_json' %}{% if election %}?election_id={{ election.id }}{% endif %}";
+</script>
+<script src="{% static 'js/dashboard.js' %}"></script>
+{% endblock %}

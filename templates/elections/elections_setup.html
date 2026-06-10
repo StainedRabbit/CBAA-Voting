@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+
+{% block title %}Election Setup{% endblock %}
+
+{% block content %}
+<section class="dashboard-header">
+  <div>
+    <p class="eyebrow">Election setup</p>
+    <h1>Elections</h1>
+    <p class="muted">Active election: {{ election.title|default:"None" }}</p>
+  </div>
+  <a class="secondary-button" href="{% url 'positions_setup' %}">Positions</a>
+</section>
+
+<section class="setup-grid">
+  <article class="panel">
+    <h2>Create Election</h2>
+    <form method="post" class="stack-form">
+      {% csrf_token %}
+      <input type="hidden" name="form_type" value="election">
+      {{ election_form.as_p }}
+      <button class="primary-button" type="submit">Save Election</button>
+    </form>
+  </article>
+
+  <article class="panel">
+    <h2>Election Status</h2>
+    <table class="results-table">
+      <thead>
+        <tr>
+          <th>Election</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in elections %}
+          <tr>
+            <td>{{ item.title }}</td>
+            <td>
+              {% if item.is_closed %}
+                <span class="status-pill muted-pill">Closed</span>
+              {% elif item.is_active %}
+                <span class="status-pill">Live</span>
+              {% else %}
+                <span class="status-pill neutral-pill">Inactive</span>
+              {% endif %}
+            </td>
+            <td>
+              <form method="post" class="table-actions">
+                {% csrf_token %}
+                <input type="hidden" name="election_id" value="{{ item.id }}">
+                {% if item.is_closed %}
+                  <button class="secondary-button compact-button" type="submit" name="form_type" value="reopen_election">Reopen</button>
+                {% elif item.is_active %}
+                  <button class="secondary-button compact-button" type="submit" name="form_type" value="close_election">Close</button>
+                {% else %}
+                  <button class="secondary-button compact-button" type="submit" name="form_type" value="activate_election">Activate</button>
+                {% endif %}
+              </form>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3">Create an election to begin setup.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </article>
+</section>
+{% endblock %}

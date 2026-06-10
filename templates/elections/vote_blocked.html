@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+
+{% block title %}Voting Unavailable{% endblock %}
+
+{% block content %}
+<section class="blocked-screen">
+  <p class="eyebrow">Cannot open ballot</p>
+  <h1>{{ message }}</h1>
+  <p>Student number: {{ student_id }}</p>
+  <a class="primary-button" href="{% url 'kiosk' %}">Return to Scanner</a>
+</section>
+{% endblock %}

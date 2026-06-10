@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Voting Kiosk{% endblock %}
+
+{% block content %}
+<section class="kiosk-shell">
+  <div class="kiosk-stage">
+    <div class="scanner-panel">
+      <p class="scanner-instruction">Click Start Camera to scan a student QR code.</p>
+      <video id="qr-video" playsinline muted></video>
+      <div class="scanner-actions">
+        <button id="start-camera" class="primary-button" type="button">Start Camera</button>
+        <button id="stop-camera" class="secondary-button" type="button" hidden>Stop Camera</button>
+      </div>
+      <div id="scanner-status" class="scanner-status is-info">Ready to scan.</div>
+      <form action="{% url 'scan_student' %}" method="post" class="scan-form kiosk-entry-form">
+        {% csrf_token %}
+        <input id="student-id-input" name="student_id" type="text" placeholder="Student number" autocomplete="off" autofocus>
+        <button class="primary-button" type="submit">Open Ballot</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<script src="{% static 'js/jsQR.min.js' %}"></script>
+<script src="{% static 'js/kiosk.js' %}"></script>
+{% endblock %}

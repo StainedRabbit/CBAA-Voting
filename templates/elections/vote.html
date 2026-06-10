@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Vote{% endblock %}
+
+{% block content %}
+<form method="post" action="{% url 'submit_vote' %}" class="ballot" id="ballot-form">
+  {% csrf_token %}
+  <input type="hidden" name="student_id" value="{{ student.student_id }}">
+
+  <section class="ballot-header">
+    <div>
+      <p class="eyebrow">Official ballot</p>
+      <h1>Welcome, {{ student.display_name }}</h1>
+      <p>{{ student.display_name }} · {{ student.student_id }} · {{ student.year }}</p>
+      <p class="muted">{{ election.title }}</p>
+    </div>
+    <button class="primary-button submit-ballot-button" type="submit">Submit Ballot</button>
+  </section>
+
+  {% for position in positions %}
+    <fieldset class="position-card" data-max="{{ position.max_selections }}">
+      <legend>{{ position.name }}</legend>
+      <p class="muted">
+        Select up to {{ position.max_selections }} candidate{{ position.max_selections|pluralize }}.
+        <span class="selection-count">0 selected</span>
+      </p>
+      <div class="candidate-grid">
+        {% for candidate in position.candidates.all %}
+          {% if candidate.is_active %}
+            <label class="candidate-card">
+              <input
+                type="{% if position.max_selections == 1 %}radio{% else %}checkbox{% endif %}"
+                name="position_{{ position.id }}"
+                value="{{ candidate.id }}"
+              >
+              <span>
+                <strong>{{ candidate.student.display_name }}</strong>
+              </span>
+            </label>
+          {% endif %}
+        {% empty %}
+          <p>No candidates listed.</p>
+        {% endfor %}
+      </div>
+    </fieldset>
+  {% endfor %}
+
+  <section class="ballot-footer panel">
+    <div>
+      <h2>Ready to submit?</h2>
+      <p class="muted">Review your selections before submitting. Once submitted, you cannot vote again.</p>
+    </div>
+    <button class="primary-button submit-ballot-button" type="submit">Submit Ballot</button>
+  </section>
+</form>
+
+<script src="{% static 'js/ballot.js' %}"></script>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+
+{% block title %}Vote Submitted{% endblock %}
+
+{% block content %}
+<section class="success-screen">
+  <p class="eyebrow">Ballot received</p>
+  <h1>Thank you, {{ student.display_name }}</h1>
+  <p>Your vote for {{ election.title }} has been submitted.</p>
+  <p class="muted">Returning to the voting kiosk for the next student.</p>
+  <a class="primary-button" href="{% url 'kiosk' %}">Return to Scanner</a>
+</section>
+
+<script>
+  window.setTimeout(() => {
+    window.location.href = "{% url 'kiosk' %}";
+  }, 3500);
+</script>
+{% endblock %}

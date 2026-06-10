@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+
+{% block title %}CSV Imports{% endblock %}
+
+{% block content %}
+<section class="panel narrow">
+  <p class="eyebrow">Election setup</p>
+  <h1>CSV Imports</h1>
+  <p class="muted">Active election: {{ election.title|default:"None" }}</p>
+  <section class="action-bar compact-actions">
+    <a class="secondary-button" href="{% url 'setup' %}">Add Individual Records</a>
+    <a class="secondary-button" href="{% url 'dashboard' %}">Dashboard</a>
+  </section>
+
+  <form method="post" enctype="multipart/form-data" class="stack-form">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button class="primary-button" type="submit">Upload CSV</button>
+  </form>
+
+  <div class="csv-help">
+    <h2>Accepted Columns</h2>
+        <p><strong>Students:</strong> student_number, last_name, first_name, middle_name, suffix, year</p>
+    <p><strong>Positions:</strong> name, max_selections, display_order</p>
+    <p><strong>Candidates:</strong> position_name, student_id</p>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,76 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}CBAA Voting{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/voting.css' %}">
+</head>
+<body>
+  {% with current_url=request.resolver_match.url_name %}
+    {% if current_url == "kiosk" or current_url == "home" or current_url == "vote" or current_url == "submit_vote" %}
+      <header class="topbar kiosk-topbar">
+        <span class="brand kiosk-brand">
+          <span class="brand-mark">C</span>
+          <span>CBAA Voting Kiosk</span>
+          <span class="kiosk-nav-event">{{ election.title|default:"No active election" }}</span>
+        </span>
+      </header>
+    {% else %}
+      <header class="topbar">
+        <a class="brand" href="{% url 'kiosk' %}">
+          <span class="brand-mark">C</span>
+          <span>CBAA Voting</span>
+        </a>
+        <nav>
+          <a
+            href="{% url 'kiosk' %}"
+            class="{% if current_url == 'kiosk' or current_url == 'home' %}active{% endif %}"
+            {% if current_url == 'kiosk' or current_url == 'home' %}aria-current="page"{% endif %}
+          >Voting Kiosk</a>
+          {% if user.is_authenticated %}
+            <a
+              href="{% url 'dashboard' %}"
+              class="{% if current_url == 'dashboard' %}active{% endif %}"
+              {% if current_url == 'dashboard' %}aria-current="page"{% endif %}
+            >Results Dashboard</a>
+            <a
+              href="{% url 'students_setup' %}"
+              class="{% if current_url == 'students_setup' %}active{% endif %}"
+              {% if current_url == 'students_setup' %}aria-current="page"{% endif %}
+            >Student Records</a>
+            <a
+              href="{% url 'positions_setup' %}"
+              class="{% if current_url == 'positions_setup' or current_url == 'elections_setup' %}active{% endif %}"
+              {% if current_url == 'positions_setup' or current_url == 'elections_setup' %}aria-current="page"{% endif %}
+            >Ballot Setup</a>
+            <form action="{% url 'logout' %}" method="post" class="inline-form">
+              {% csrf_token %}
+              <button type="submit">Logout</button>
+            </form>
+          {% else %}
+            <a
+              href="{% url 'login' %}"
+              class="{% if current_url == 'login' %}active{% endif %}"
+              {% if current_url == 'login' %}aria-current="page"{% endif %}
+            >Admin Login</a>
+          {% endif %}
+        </nav>
+      </header>
+    {% endif %}
+  {% endwith %}
+
+  {% if messages %}
+    <section class="messages">
+      {% for message in messages %}
+        <div class="message {{ message.tags }}">{{ message }}</div>
+      {% endfor %}
+    </section>
+  {% endif %}
+
+  <main>
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

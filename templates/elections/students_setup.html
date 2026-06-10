@@ -1,0 +1,358 @@
+{% extends "base.html" %}
+
+{% block title %}Students{% endblock %}
+
+{% block content %}
+<section class="dashboard-header">
+  <div>
+    <p class="eyebrow">Student records</p>
+    <h1>Students</h1>
+    <p class="muted">Add, upload, search, and nominate eligible voters.</p>
+  </div>
+  <a class="secondary-button" href="{% url 'positions_setup' %}">Ballot Setup</a>
+</section>
+
+<section class="panel">
+  <form method="get" class="scan-form election-selector auto-submit-select">
+    <label for="election_id">Election</label>
+    <div class="select-shell">
+      <select id="election_id" name="election_id" onchange="this.form.submit()">
+        {% for item in elections %}
+          <option value="{{ item.id }}" {% if election and item.id == election.id %}selected{% endif %}>
+            {{ item.title }}{% if item.is_active %} - Live{% elif item.is_closed %} - Closed{% endif %}
+          </option>
+        {% empty %}
+          <option value="">Create an election in Positions</option>
+        {% endfor %}
+      </select>
+    </div>
+  </form>
+</section>
+
+<section class="student-management-layout">
+  <article class="panel setup-tabs">
+    <input type="radio" name="student_tab" id="tab-student-add" checked>
+    <input type="radio" name="student_tab" id="tab-student-upload">
+
+    <div class="tab-list student-tab-list">
+      <label for="tab-student-add">Add</label>
+      <label for="tab-student-upload">Upload</label>
+    </div>
+
+    <section class="tab-panel tab-student-add-panel">
+      <h2>Add Student</h2>
+      <form method="post" class="stack-form">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="student">
+        {{ student_form.as_p }}
+        <button class="primary-button" type="submit">Add Student</button>
+      </form>
+    </section>
+
+    <section class="tab-panel tab-student-upload-panel">
+      <h2>Upload Students</h2>
+      <form method="post" enctype="multipart/form-data" class="stack-form">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="students_upload">
+        {{ upload_form.as_p }}
+        <button class="primary-button" type="submit">Upload Students</button>
+      </form>
+      <div class="csv-help">
+        <p><strong>Columns:</strong> student_number, last_name, first_name, middle_name, suffix, year</p>
+      </div>
+    </section>
+  </article>
+
+  <aside class="panel ballot-position-list">
+    <div class="panel-heading">
+      <h2>Student List</h2>
+      <span class="muted" id="students-count">{{ students_count }} found</span>
+    </div>
+    <form method="get" class="student-list-toolbar" id="student-search-form">
+      {% if election %}<input type="hidden" name="election_id" value="{{ election.id }}">{% endif %}
+      <input
+        class="student-search-control"
+        type="search"
+        name="q"
+        id="student-search-input"
+        value="{{ query }}"
+        placeholder="Search by student number, name, or year"
+        autocomplete="off"
+      >
+      <div class="select-shell compact-select">
+        <select name="voted" id="voted-filter">
+          <option value="all" {% if voted_filter == "all" %}selected{% endif %}>All students</option>
+          <option value="voted" {% if voted_filter == "voted" %}selected{% endif %}>Voted</option>
+          <option value="not_voted" {% if voted_filter == "not_voted" %}selected{% endif %}>Not voted</option>
+        </select>
+      </div>
+      <a class="download-button compact-button" id="download-students-csv" href="{% url 'students_voted_csv' %}?{% if election %}election_id={{ election.id }}&{% endif %}q={{ query|urlencode }}&voted={{ voted_filter }}">Download CSV</a>
+    </form>
+    <div class="table-scroll">
+      <table class="results-table">
+        <thead>
+          <tr>
+            <th>Student Number</th>
+            <th>Name</th>
+            <th>Year</th>
+            <th>Voted</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody id="students-body">
+          {% for student in students %}
+            <tr class="clickable-row" data-modal-target="student-modal-{{ student.id }}">
+            <td><button class="row-button" type="button">{{ student.student_id }}</button></td>
+            <td>{{ student.display_name }}</td>
+            <td>{{ student.year }}</td>
+            <td>{% if student.has_voted %}Yes{% else %}No{% endif %}</td>
+            <td>
+              <div class="student-row-actions">
+                <button class="nominate-button compact-button" type="button" data-modal-target="student-modal-{{ student.id }}">Nominate</button>
+                <form method="post">
+                  {% csrf_token %}
+                  <input type="hidden" name="form_type" value="toggle_student">
+                  <input type="hidden" name="student_id" value="{{ student.id }}">
+                  {% if election %}<input type="hidden" name="election_id" value="{{ election.id }}">{% endif %}
+                  <input type="hidden" name="is_active" value="{% if student.is_active %}false{% else %}true{% endif %}">
+                  <button class="{% if student.is_active %}danger-button{% else %}activate-button{% endif %} compact-button" type="submit">
+                    {% if student.is_active %}Deactivate{% else %}Activate{% endif %}
+                  </button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          {% empty %}
+          <tr><td colspan="5">No students found.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <div id="students-sentinel" class="scroll-sentinel">{% if has_more_students %}Loading more students...{% endif %}</div>
+    </div>
+  </aside>
+</section>
+
+<div id="student-modal-root">
+  {% for student in students %}
+    <dialog class="candidate-modal" id="student-modal-{{ student.id }}">
+      <div class="panel-heading">
+        <div>
+          <p class="eyebrow">Student</p>
+          <h2>{{ student.display_name }}</h2>
+        </div>
+        <form method="dialog">
+          <button class="secondary-button compact-button" type="submit">Close</button>
+        </form>
+      </div>
+      <table class="results-table">
+        <tbody>
+          <tr><th>Student Number</th><td>{{ student.student_id }}</td></tr>
+          <tr><th>Last Name</th><td>{{ student.last_name }}</td></tr>
+          <tr><th>First Name</th><td>{{ student.first_name }}</td></tr>
+          <tr><th>Middle Name</th><td>{{ student.middle_name }}</td></tr>
+          <tr><th>Suffix</th><td>{{ student.suffix|default:"-" }}</td></tr>
+          <tr><th>Year</th><td>{{ student.year }}</td></tr>
+          <tr><th>Status</th><td>{% if student.is_active %}Active{% else %}Inactive{% endif %}</td></tr>
+          <tr><th>Voted</th><td>{% if student.has_voted %}Yes{% else %}No{% endif %}</td></tr>
+        </tbody>
+      </table>
+      <form method="post" class="stack-form compact-actions">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="nominate_candidate">
+        <input type="hidden" name="student_id" value="{{ student.id }}">
+        {% if election %}<input type="hidden" name="election_id" value="{{ election.id }}">{% endif %}
+        <label for="position-{{ student.id }}">Position</label>
+        <select id="position-{{ student.id }}" name="position_id" required {% if not positions %}disabled{% endif %}>
+          {% for position in positions %}
+            <option value="{{ position.id }}">{{ position.name }}</option>
+          {% empty %}
+            <option value="">Create a position first</option>
+          {% endfor %}
+        </select>
+        <button class="primary-button" type="submit" {% if not positions %}disabled{% endif %}>Nominate</button>
+      </form>
+    </dialog>
+  {% endfor %}
+</div>
+
+{{ positions_data|json_script:"student-position-data" }}
+<script>
+  const studentListState = {
+    page: 2,
+    hasNext: "{{ has_more_students|yesno:'true,false' }}" === "true",
+    loading: false,
+    query: document.getElementById("student-search-input").value,
+    voted: document.getElementById("voted-filter").value,
+    listUrl: "{% url 'students_list_json' %}",
+    electionId: "{% if election %}{{ election.id }}{% endif %}",
+    positions: JSON.parse(document.getElementById("student-position-data").textContent),
+  };
+
+  function escapeHtml(value) {
+    const element = document.createElement("span");
+    element.textContent = value;
+    return element.innerHTML;
+  }
+
+  function csrfToken() {
+    return document.querySelector("[name=csrfmiddlewaretoken]")?.value || "";
+  }
+
+  function studentRow(student) {
+    const toggleLabel = student.is_active ? "Deactivate" : "Activate";
+    const nextActive = student.is_active ? "false" : "true";
+    const electionInput = studentListState.electionId
+      ? `<input type="hidden" name="election_id" value="${studentListState.electionId}">`
+      : "";
+    return `
+      <tr class="clickable-row" data-modal-target="student-modal-${student.id}">
+        <td><button class="row-button" type="button">${escapeHtml(student.student_id)}</button></td>
+        <td>${escapeHtml(student.full_name)}</td>
+        <td>${escapeHtml(student.year)}</td>
+        <td>${student.has_voted ? "Yes" : "No"}</td>
+        <td>
+          <div class="student-row-actions">
+            <button class="nominate-button compact-button" type="button" data-modal-target="student-modal-${student.id}">Nominate</button>
+            <form method="post">
+              <input type="hidden" name="csrfmiddlewaretoken" value="${csrfToken()}">
+              <input type="hidden" name="form_type" value="toggle_student">
+              <input type="hidden" name="student_id" value="${student.id}">
+              ${electionInput}
+              <input type="hidden" name="is_active" value="${nextActive}">
+              <button class="${student.is_active ? "danger-button" : "activate-button"} compact-button" type="submit">${toggleLabel}</button>
+            </form>
+          </div>
+        </td>
+      </tr>
+    `;
+  }
+
+  function studentModal(student) {
+    const positionOptions = studentListState.positions.length
+      ? studentListState.positions.map((position) => `<option value="${position.id}">${escapeHtml(position.name)}</option>`).join("")
+      : '<option value="">Create a position first</option>';
+    const disabled = studentListState.positions.length ? "" : "disabled";
+    const electionInput = studentListState.electionId
+      ? `<input type="hidden" name="election_id" value="${studentListState.electionId}">`
+      : "";
+    return `
+      <dialog class="candidate-modal" id="student-modal-${student.id}">
+        <div class="panel-heading">
+          <div>
+            <p class="eyebrow">Student</p>
+            <h2>${escapeHtml(student.full_name)}</h2>
+          </div>
+          <form method="dialog">
+            <button class="secondary-button compact-button" type="submit">Close</button>
+          </form>
+        </div>
+        <table class="results-table">
+          <tbody>
+            <tr><th>Student Number</th><td>${escapeHtml(student.student_id)}</td></tr>
+            <tr><th>Last Name</th><td>${escapeHtml(student.last_name)}</td></tr>
+            <tr><th>First Name</th><td>${escapeHtml(student.first_name)}</td></tr>
+            <tr><th>Middle Name</th><td>${escapeHtml(student.middle_name)}</td></tr>
+            <tr><th>Suffix</th><td>${escapeHtml(student.suffix || "-")}</td></tr>
+            <tr><th>Year</th><td>${escapeHtml(student.year)}</td></tr>
+      <tr><th>Status</th><td>${student.is_active ? "Active" : "Inactive"}</td></tr>
+      <tr><th>Voted</th><td>${student.has_voted ? "Yes" : "No"}</td></tr>
+          </tbody>
+        </table>
+        <form method="post" class="stack-form compact-actions">
+          <input type="hidden" name="csrfmiddlewaretoken" value="${csrfToken()}">
+          <input type="hidden" name="form_type" value="nominate_candidate">
+          <input type="hidden" name="student_id" value="${student.id}">
+          ${electionInput}
+          <label for="position-${student.id}">Position</label>
+          <select id="position-${student.id}" name="position_id" required ${disabled}>${positionOptions}</select>
+          <button class="primary-button" type="submit" ${disabled}>Nominate</button>
+        </form>
+      </dialog>
+    `;
+  }
+
+  function bindStudentRows() {
+    document.querySelectorAll("[data-modal-target]").forEach((row) => {
+      row.onclick = () => {
+        const modal = document.getElementById(row.dataset.modalTarget);
+        if (modal) modal.showModal();
+      };
+    });
+    document.querySelectorAll(".student-row-actions, .student-row-actions *").forEach((element) => {
+      element.addEventListener("click", (event) => event.stopPropagation());
+    });
+  }
+
+  async function loadStudents(reset = false) {
+    if (studentListState.loading) return;
+    if (!reset && !studentListState.hasNext) return;
+    studentListState.loading = true;
+    if (reset) {
+      studentListState.page = 1;
+      studentListState.hasNext = true;
+    }
+    const params = new URLSearchParams({
+      q: studentListState.query,
+      voted: studentListState.voted,
+      page: String(studentListState.page),
+    });
+    if (studentListState.electionId) params.set("election_id", studentListState.electionId);
+    const response = await fetch(`${studentListState.listUrl}?${params}`);
+    const data = await response.json();
+    const body = document.getElementById("students-body");
+    const modalRoot = document.getElementById("student-modal-root");
+    if (reset) {
+      body.innerHTML = "";
+      modalRoot.innerHTML = "";
+    }
+    body.insertAdjacentHTML("beforeend", data.students.map(studentRow).join("") || '<tr><td colspan="5">No students found.</td></tr>');
+    modalRoot.insertAdjacentHTML("beforeend", data.students.map(studentModal).join(""));
+    document.getElementById("students-count").textContent = `${data.count} found`;
+    studentListState.page = data.next_page;
+    studentListState.hasNext = data.has_next;
+    document.getElementById("students-sentinel").textContent = data.has_next ? "Loading more students..." : "";
+    bindStudentRows();
+    studentListState.loading = false;
+  }
+
+  let searchTimer;
+  document.getElementById("student-search-input").addEventListener("input", (event) => {
+    window.clearTimeout(searchTimer);
+    searchTimer = window.setTimeout(() => {
+      studentListState.query = event.target.value;
+      loadStudents(true);
+    }, 180);
+  });
+
+  document.getElementById("voted-filter").addEventListener("change", (event) => {
+    studentListState.voted = event.target.value;
+    updateDownloadUrl();
+    loadStudents(true);
+  });
+
+  document.getElementById("student-search-form").addEventListener("submit", (event) => {
+    event.preventDefault();
+    studentListState.query = document.getElementById("student-search-input").value;
+    studentListState.voted = document.getElementById("voted-filter").value;
+    updateDownloadUrl();
+    loadStudents(true);
+  });
+
+  function updateDownloadUrl() {
+    const params = new URLSearchParams({
+      q: studentListState.query,
+      voted: studentListState.voted,
+    });
+    if (studentListState.electionId) params.set("election_id", studentListState.electionId);
+    document.getElementById("download-students-csv").href = `{% url 'students_voted_csv' %}?${params}`;
+  }
+
+  const observer = new IntersectionObserver((entries) => {
+    if (entries.some((entry) => entry.isIntersecting)) {
+      loadStudents();
+    }
+  });
+  observer.observe(document.getElementById("students-sentinel"));
+  bindStudentRows();
+</script>
+{% endblock %}

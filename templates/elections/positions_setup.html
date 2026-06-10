@@ -1,0 +1,255 @@
+{% extends "base.html" %}
+
+{% block title %}Positions and Candidates{% endblock %}
+
+{% block content %}
+<section class="dashboard-header">
+  <div>
+    <p class="eyebrow">Ballot setup</p>
+    <h1>Positions</h1>
+    <p class="muted">Selected election: {{ election.title|default:"None" }}</p>
+  </div>
+  {% if active_election %}
+    <span class="status-pill">Live: {{ active_election.title }}</span>
+  {% else %}
+    <span class="status-pill neutral-pill">No live election</span>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <form method="get" class="scan-form election-selector auto-submit-select">
+    <label for="election_id">Election</label>
+    <div class="select-shell">
+      <select id="election_id" name="election_id" onchange="this.form.submit()">
+        {% for item in elections %}
+          <option value="{{ item.id }}" {% if election and item.id == election.id %}selected{% endif %}>
+            {{ item.title }}{% if item.is_active %} - Live{% elif item.is_closed %} - Closed{% endif %}
+          </option>
+        {% empty %}
+          <option value="">Create an election below</option>
+        {% endfor %}
+      </select>
+    </div>
+  </form>
+</section>
+
+<section class="ballot-setup-layout">
+  <article class="panel setup-tabs">
+    <input type="radio" name="setup_tab" id="tab-election" checked>
+    <input type="radio" name="setup_tab" id="tab-position">
+
+    <div class="tab-list">
+      <label for="tab-election">Election</label>
+      <label for="tab-position">Position</label>
+    </div>
+
+    <section class="tab-panel tab-election-panel">
+      <h2>Create Election</h2>
+      <form method="post" class="stack-form">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="election">
+        {{ election_form.as_p }}
+        <button class="primary-button" type="submit">Save Election</button>
+      </form>
+
+      <div class="csv-help">
+        <h2>Election Status</h2>
+        <table class="results-table">
+          <thead>
+            <tr>
+              <th>Election</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for item in elections %}
+              <tr>
+                <td>{{ item.title }}</td>
+                <td>
+                  {% if item.is_closed %}
+                    <span class="status-pill muted-pill">Closed</span>
+                  {% elif item.is_active %}
+                    <span class="status-pill">Live</span>
+                  {% else %}
+                    <span class="status-pill neutral-pill">Inactive</span>
+                  {% endif %}
+                </td>
+                <td>
+                  <form method="post" class="table-actions">
+                    {% csrf_token %}
+                    <input type="hidden" name="election_id" value="{{ item.id }}">
+                    {% if item.is_closed %}
+                      <button class="secondary-button compact-button" type="submit" name="form_type" value="reopen_election">Reopen</button>
+                    {% elif item.is_active %}
+                      <button class="secondary-button compact-button" type="submit" name="form_type" value="close_election">Close</button>
+                    {% else %}
+                      <button class="secondary-button compact-button" type="submit" name="form_type" value="activate_election">Activate</button>
+                    {% endif %}
+                  </form>
+                </td>
+              </tr>
+            {% empty %}
+              <tr><td colspan="3">Create an election to begin setup.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="tab-panel tab-position-panel">
+      <div class="panel-heading">
+        <h2>Add Position</h2>
+        <button class="secondary-button compact-button" type="button" data-modal-target="positions-upload-modal">Upload</button>
+      </div>
+      {% if not election %}<p class="message warning">Create or select an election before adding positions.</p>{% endif %}
+      <form method="post" class="stack-form">
+        {% csrf_token %}
+        <input type="hidden" name="form_type" value="position">
+        {% if election %}<input type="hidden" name="election_id" value="{{ election.id }}">{% endif %}
+        {{ position_form.as_p }}
+        <button class="primary-button" type="submit" {% if not election %}disabled{% endif %}>Add Position</button>
+      </form>
+    </section>
+
+  </article>
+
+  <aside class="panel ballot-position-list">
+    <div class="panel-heading">
+      <h2>Positions</h2>
+      {% if election %}
+        <span class="muted">{{ election.title }}</span>
+      {% endif %}
+    </div>
+    <table class="results-table">
+      <thead>
+        <tr>
+          <th>Position</th>
+          <th>Limit</th>
+          <th>Candidates</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for position in positions %}
+          <tr class="clickable-row" data-modal-target="position-modal-{{ position.id }}">
+            <td>
+              <button class="row-button" type="button">{{ position.name }}</button>
+            </td>
+            <td>{{ position.max_selections }}</td>
+            <td>{{ position.candidates.count }}</td>
+            <td>
+              <div class="compact-row-actions">
+                <button class="view-button compact-button" type="button" data-modal-target="position-modal-{{ position.id }}">View</button>
+                <button class="secondary-button compact-button" type="button" data-modal-target="position-edit-modal-{{ position.id }}">Edit</button>
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="4">No positions yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </aside>
+</section>
+
+{% for position in positions %}
+  <dialog class="candidate-modal" id="position-modal-{{ position.id }}">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Candidates</p>
+        <h2>{{ position.name }}</h2>
+      </div>
+      <form method="dialog">
+        <button class="secondary-button compact-button" type="submit">Close</button>
+      </form>
+    </div>
+    <table class="results-table">
+      <thead>
+        <tr>
+          <th>Student Number</th>
+          <th>Candidate</th>
+          <th>Year</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for candidate in position.candidates.all %}
+          <tr>
+            <td>{{ candidate.student.student_id }}</td>
+            <td>{{ candidate.student.display_name }}</td>
+            <td>{{ candidate.student.year }}</td>
+          </tr>
+        {% empty %}
+          <tr><td colspan="3">No candidates yet.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </dialog>
+
+  <dialog class="candidate-modal" id="position-edit-modal-{{ position.id }}">
+    <div class="panel-heading">
+      <div>
+        <p class="eyebrow">Edit position</p>
+        <h2>{{ position.name }}</h2>
+      </div>
+      <form method="dialog">
+        <button class="secondary-button compact-button" type="submit">Close</button>
+      </form>
+    </div>
+    <form method="post" class="stack-form">
+      {% csrf_token %}
+      <input type="hidden" name="form_type" value="edit_position">
+      <input type="hidden" name="position_id" value="{{ position.id }}">
+      {% if election %}<input type="hidden" name="election_id" value="{{ election.id }}">{% endif %}
+      <p>
+        <label for="id_position_{{ position.id }}-name">Name:</label>
+        <input type="text" name="position_{{ position.id }}-name" value="{{ position.name }}" maxlength="120" required id="id_position_{{ position.id }}-name">
+      </p>
+      <p>
+        <label for="id_position_{{ position.id }}-max_selections">Maximum votes allowed:</label>
+        <input type="number" name="position_{{ position.id }}-max_selections" value="{{ position.max_selections }}" min="0" required id="id_position_{{ position.id }}-max_selections">
+      </p>
+      <p>
+        <label for="id_position_{{ position.id }}-display_order">Display order:</label>
+        <input type="number" name="position_{{ position.id }}-display_order" value="{{ position.display_order }}" min="0" required id="id_position_{{ position.id }}-display_order">
+      </p>
+      <button class="primary-button" type="submit">Save Position</button>
+    </form>
+  </dialog>
+{% endfor %}
+
+<dialog class="candidate-modal" id="positions-upload-modal">
+  <div class="panel-heading">
+    <div>
+      <p class="eyebrow">Upload</p>
+      <h2>Positions</h2>
+    </div>
+    <form method="dialog">
+      <button class="secondary-button compact-button" type="submit">Close</button>
+    </form>
+  </div>
+  {% if not election %}<p class="message warning">Create or select an election before uploading positions.</p>{% endif %}
+  <form method="post" enctype="multipart/form-data" class="stack-form">
+    {% csrf_token %}
+    <input type="hidden" name="form_type" value="positions_upload">
+    {% if election %}<input type="hidden" name="election_id" value="{{ election.id }}">{% endif %}
+    {{ positions_upload_form.as_p }}
+    <button class="primary-button" type="submit" {% if not election %}disabled{% endif %}>Upload Positions</button>
+  </form>
+  <div class="csv-help">
+    <p><strong>Columns:</strong> name, max_selections, display_order</p>
+  </div>
+</dialog>
+
+<script>
+  document.querySelectorAll("[data-modal-target]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const modal = document.getElementById(button.dataset.modalTarget);
+      if (modal) modal.showModal();
+    });
+  });
+  document.querySelectorAll(".compact-row-actions, .compact-row-actions *").forEach((element) => {
+    element.addEventListener("click", (event) => event.stopPropagation());
+  });
+</script>
+{% endblock %}
